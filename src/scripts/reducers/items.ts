@@ -3,7 +3,7 @@ import { State } from '../interfaces/state';
 import { ChoiceActions } from '../actions/choices';
 import { ActionType, Options, PassedElementTypes } from '../interfaces';
 import { StateUpdate } from '../interfaces/store';
-import { isHtmlSelectElement } from '../lib/html-guard-statements';
+import { isHtmlOption, isHtmlSelectElement } from '../lib/html-guard-statements';
 import { ChoiceFull } from '../interfaces/choice-full';
 import { updateClassList } from '../lib/utils';
 
@@ -54,6 +54,17 @@ export default function items(s: StateType, action: ActionTypes, context?: Optio
     }
 
     case ActionType.REMOVE_CHOICE: {
+      const { element } = action.choice;
+      if (element && isHtmlOption(element)) {
+        const select = element.closest('select');
+        const isEmptied =
+          select && select.type === PassedElementTypes.SelectOne && (element.selected || select.selectedIndex === -1);
+        element.remove();
+        if (isEmptied) {
+          // As with REMOVE_ITEM, stop the browser from selecting one of the remaining options
+          select.value = '';
+        }
+      }
       removeItem(action.choice);
       state = state.filter((item) => item.id !== action.choice.id);
       break;

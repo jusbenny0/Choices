@@ -2501,6 +2501,88 @@ describe('choices', () => {
     });
   });
 
+  describe('removeChoice with a backing select', () => {
+    it('removes a selected option from a multiple select and its form data', () => {
+      document.body.innerHTML = `
+        <form>
+          <select name="fruit" multiple>
+            <option value="a" selected>Apple</option>
+            <option value="b" selected>Banana</option>
+          </select>
+        </form>
+      `;
+      const select = document.querySelector('select')!;
+      instance = new Choices(select);
+      const removeItemListener = vi.fn();
+      const changeListener = vi.fn();
+      select.addEventListener(EventType.removeItem, removeItemListener);
+      select.addEventListener(EventType.change, changeListener);
+
+      instance.removeChoice('a');
+
+      expect(new FormData(select.form!).getAll('fruit')).to.deep.equal(['b']);
+      expect(select.querySelector('option[value="a"]')).to.equal(null);
+      expect(removeItemListener).toHaveBeenCalledTimes(1);
+      expect(changeListener).not.toHaveBeenCalled();
+
+      instance.refresh();
+      expect(instance._store.choices.map(({ value }) => value)).to.deep.equal(['b']);
+    });
+
+    it('leaves a single select empty after removing its selected grouped option', () => {
+      document.body.innerHTML = `
+        <select>
+          <option value="a">Apple</option>
+          <optgroup label="Other fruit"><option value="b" selected>Banana</option></optgroup>
+        </select>
+      `;
+      const select = document.querySelector('select')!;
+      instance = new Choices(select);
+
+      instance.removeChoice('b');
+
+      expect(select.selectedOptions.length).to.equal(0);
+      expect(Array.from(select.options, ({ value }) => value)).to.deep.equal(['a']);
+    });
+
+    it('falls back to the placeholder option after removing the selected option of a single select', () => {
+      document.body.innerHTML = `
+        <select>
+          <option value="a">Apple</option>
+          <option value="">Pick a fruit</option>
+          <option value="b" selected>Banana</option>
+        </select>
+      `;
+      const select = document.querySelector('select')!;
+      instance = new Choices(select);
+
+      instance.removeChoice('b');
+
+      expect(select.selectedOptions.length).to.equal(1);
+      expect(select.value).to.equal('');
+      expect(Array.from(select.options, ({ value }) => value)).to.deep.equal(['a', '']);
+    });
+
+    it('preserves the selected option when removing an unselected option', () => {
+      document.body.innerHTML = `
+        <select>
+          <option value="a" selected>Apple</option>
+          <option value="b">Banana</option>
+        </select>
+      `;
+      const select = document.querySelector('select')!;
+      instance = new Choices(select);
+      const removeItemListener = vi.fn();
+      select.addEventListener(EventType.removeItem, removeItemListener);
+
+      instance.removeChoice('b');
+
+      expect(Array.from(select.options, ({ value }) => value)).to.deep.equal(['a']);
+      expect(select.value).to.equal('a');
+      expect(removeItemListener).not.toHaveBeenCalled();
+    });
+  });
+
   describe('setChoices with groups and custom field names', () => {
     const render = (groups: object[], value: string, label: string): (string | null)[][] => {
       document.body.innerHTML = '<select id="custom-fields"></select>';
